@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4 Esquinas — Pasado Simple</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #1a1730; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+  .card { width: 100%; max-width: 680px; background: #534AB7; border-radius: 20px; padding: 2rem; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+  .num { font-size: 13px; color: #AFA9EC; font-weight: 500; }
+  .score-lbl { font-size: 13px; color: #AFA9EC; font-weight: 500; }
+  .progress { height: 6px; background: rgba(255,255,255,0.2); border-radius: 99px; margin-bottom: 2rem; }
+  .progress-fill { height: 6px; background: #9FE1CB; border-radius: 99px; transition: width 0.4s; }
+  .question { font-size: 24px; font-weight: 600; color: #fff; text-align: center; line-height: 1.5; min-height: 80px; display: flex; align-items: center; justify-content: center; margin-bottom: 2rem; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1rem; }
+  .opt { border: none; border-radius: 14px; padding: 18px 14px; font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 12px; text-align: left; transition: transform 0.1s, opacity 0.2s; color: #fff; }
+  .opt:hover:not(:disabled) { transform: scale(1.02); }
+  .opt:active { transform: scale(0.97); }
+  .opt:disabled { cursor: default; }
+  .opt-a { background: #E55A5A; }
+  .opt-b { background: #1D9E75; }
+  .opt-c { background: #EF9F27; }
+  .opt-d { background: #378ADD; }
+  .badge { width: 34px; height: 34px; border-radius: 8px; background: rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; flex-shrink: 0; }
+  .opt.correct { background: #27500A !important; outline: 3px solid #97C459; }
+  .opt.wrong   { background: #791F1F !important; outline: 3px solid #F09595; opacity: 0.75; }
+  .opt.reveal  { outline: 3px solid #97C459; }
+  .feedback { border-radius: 12px; padding: 14px 18px; font-size: 15px; font-weight: 600; text-align: center; margin-bottom: 10px; display: none; }
+  .feedback.ok   { background: #EAF3DE; color: #27500A; display: block; }
+  .feedback.fail { background: #FCEBEB; color: #791F1F; display: block; }
+  .trap { background: rgba(255,255,255,0.12); border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #CECBF6; line-height: 1.5; display: none; margin-bottom: 10px; }
+  .trap.show { display: block; }
+  .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+  .btn { background: rgba(255,255,255,0.15); border: none; border-radius: 10px; padding: 10px 22px; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn:hover { background: rgba(255,255,255,0.28); }
+  .btn:disabled { opacity: 0.3; cursor: default; }
+  .btn-next { display: none; }
+  .results { text-align: center; }
+  .results .big { font-size: 64px; font-weight: 700; color: #fff; }
+  .results .sub { font-size: 16px; color: #AFA9EC; margin-top: 4px; }
+  .results .msg { font-size: 18px; color: #fff; margin-top: 1.5rem; line-height: 1.6; }
+  .btn-restart { background: #fff; color: #534AB7; border: none; border-radius: 12px; padding: 14px 32px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 2rem; }
+  .btn-restart:hover { background: #EEEDFE; }
+  @media (max-width: 500px) {
+    .opts { grid-template-columns: 1fr; }
+    .question { font-size: 19px; }
+    .card { padding: 1.25rem; }
+  }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div id="app"></div>
+</div>
+
+<script>
+const qs = [
+  { q:"She ___ to the store yesterday.", opts:["goed","gone","went","goes"], ans:2, trap:"'goed' suena logico con verbos regulares, pero GO es irregular -> went." },
+  { q:"They ___ not at school this morning.", opts:["wasn't","were","are","was"], ans:1, trap:"'wasn't' suena bien, pero THEY es plural -> were not." },
+  { q:"He ___ his homework before dinner.", opts:["did","done","does","finished"], ans:3, trap:"'did' parece obvia, pero la oracion necesita un verbo con objeto -> finished." },
+  { q:"I ___ a great book last weekend.", opts:["readed","red","read","reads"], ans:2, trap:"READ en pasado se escribe IGUAL que en presente. Muchos eligen 'readed'." },
+  { q:"We ___ dinner at 8 pm yesterday.", opts:["had","have","haved","has"], ans:0, trap:"'have' es la forma conocida y muchos la eligen automaticamente. Pero es pasado -> had." },
+  { q:"She didn't ___ to the party last night.", opts:["went","go","gone","goes"], ans:1, trap:"Despues de DIDN'T siempre va la forma base del verbo, nunca 'went'." },
+  { q:"___ she call you yesterday?", opts:["Was","Does","Did","Were"], ans:2, trap:"'Was' parece correcta para preguntas en pasado, pero CALL necesita DID." },
+  { q:"He ___ his keys on the table.", opts:["putted","puts","put","puted"], ans:2, trap:"PUT en pasado se escribe IGUAL. Casi todos caen en 'putted'." },
+  { q:"They ___ a lot of money on that trip.", opts:["spended","spent","spend","spendt"], ans:1, trap:"'spended' suena logico con la regla regular. SPEND es irregular -> spent." },
+  { q:"I ___ really happy when I heard the news.", opts:["were","am","was","be"], ans:2, trap:"'were' suena formal, pero con I siempre va WAS." },
+  { q:"She ___ her phone and ___ some photos.", opts:["took / taked","took / took","taked / took","take / took"], ans:1, trap:"Doble verbo irregular. TAKE -> took en los dos casos." },
+  { q:"Did they ___ the game last night?", opts:["won","wins","win","winning"], ans:2, trap:"'won' ES el pasado de win, pero despues de DID va siempre la forma base." },
+  { q:"My brother ___ me a message this morning.", opts:["sent","sended","send","sends"], ans:0, trap:"'sended' suena logico. SEND es irregular: send -> sent." },
+  { q:"We ___ lunch and then ___ a walk.", opts:["ate / took","eat / took","ate / taked","eat / take"], ans:0, trap:"Doble verbo irregular: EAT -> ate y TAKE -> took." },
+  { q:"___ you at home when she called?", opts:["Did","Was","Were","Are"], ans:2, trap:"'Did' y 'Was' parecen correctas, pero con YOU la pregunta de TO BE usa WERE." },
+];
+
+const colors = ['opt-a','opt-b','opt-c','opt-d'];
+const labels = ['A','B','C','D'];
+let cur = 0, score = 0, answered = false;
+
+function render() {
+  if (cur >= qs.length) { renderResults(); return; }
+  const q = qs[cur];
+  answered = false;
+  const pct = Math.round((cur / qs.length) * 100);
+  document.getElementById('app').innerHTML = `
+    <div class="top">
+      <span class="num">Pregunta ${cur+1} de ${qs.length}</span>
+      <span class="score-lbl">Puntaje: ${score}</span>
+    </div>
+    <div class="progress"><div class="progress-fill" style="width:${pct}%"></div></div>
+    <div class="question">${q.q}</div>
+    <div class="opts">
+      ${q.opts.map((o,i)=>`
+        <button class="opt ${colors[i]}" id="opt${i}" onclick="pick(${i})">
+          <span class="badge">${labels[i]}</span>
+          <span>${o}</span>
+        </button>
+      `).join('')}
+    </div>
+    <div class="feedback" id="fb"></div>
+    <div class="trap" id="trap">${q.trap}</div>
+    <div class="nav">
+      <button class="btn" onclick="prev()" ${cur===0?'disabled':''}>&#8592; Anterior</button>
+      <button class="btn btn-next" id="btn-next" onclick="next()">Siguiente &#8594;</button>
+    </div>
+  `;
+}
+
+function pick(i) {
+  if (answered) return;
+  answered = true;
+  const q = qs[cur];
+  for (let j=0;j<4;j++) {
+    const b = document.getElementById('opt'+j);
+    b.disabled = true;
+    if (j === q.ans) b.classList.add(i===q.ans ? 'correct' : 'reveal');
+  }
+  const fb = document.getElementById('fb');
+  const trap = document.getElementById('trap');
+  document.getElementById('btn-next').style.display = 'block';
+  if (i === q.ans) {
+    score++;
+    document.getElementById('opt'+i).classList.add('correct');
+    fb.textContent = '¡Correcto! Muy bien.';
+    fb.className = 'feedback ok';
+  } else {
+    document.getElementById('opt'+i).classList.add('wrong');
+    fb.textContent = 'Incorrecto. La respuesta correcta era: ' + labels[q.ans] + ') ' + q.opts[q.ans];
+    fb.className = 'feedback fail';
+    trap.classList.add('show');
+  }
+}
+
+function next() { cur++; render(); }
+function prev() { if(cur>0){ cur--; render(); } }
+
+function renderResults() {
+  const pct = Math.round((score/qs.length)*100);
+  const msg = pct>=80 ? '¡Excelente dominio del pasado simple!' :
+              pct>=60 ? 'Buen trabajo, sigue practicando.' :
+              'Repasa los verbos irregulares e intenta de nuevo.';
+  document.getElementById('app').innerHTML = `
+    <div class="results">
+      <div class="big">${score}/${qs.length}</div>
+      <div class="sub">${pct}% correcto</div>
+      <div class="msg">${msg}</div>
+      <button class="btn-restart" onclick="restart()">Reiniciar</button>
+    </div>
+  `;
+}
+
+function restart() { cur=0; score=0; answered=false; render(); }
+render();
+</script>
+</body>
+</html>
